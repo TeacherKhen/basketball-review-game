@@ -992,11 +992,13 @@ syncSettingsForm();
 const COMMUNITY={ready:'TK_HOOPITUP_READY',load:'TK_HOOPITUP_LESSON',loaded:'TK_HOOPITUP_LOADED',error:'TK_HOOPITUP_ERROR'};
 const communityHost=window.opener||(window.parent!==window?window.parent:null);
 function postParent(type,extra={}){if(communityHost){let target='*';try{target=communityHost.location.origin}catch(e){}communityHost.postMessage({type,...extra},target)}}
-window.addEventListener('message',event=>{if(!communityHost||event.source!==communityHost||!(/(^|\.)teacherkhen\.com$/i).test(new URL(event.origin).hostname))return;const d=event.data;if(!d||d.type!==COMMUNITY.load)return;try{const lesson=d.lesson;if(!lesson||lesson.game!=='hoop-it-up'||!Array.isArray(lesson.questions)||!lesson.questions.length)throw new Error('Invalid Hoop It Up lesson JSON.');config.questions=lesson.questions; if(lesson.settings){config.gameMode=lesson.settings.gameMode==='two'?'two':'one';config.durationMode=lesson.settings.durationMode==='timed'?'timed':'complete';config.timeLimit=[5,10,15,20].includes(Number(lesson.settings.timeLimit))?Number(lesson.settings.timeLimit):5;config.randomizeTeams=lesson.settings.randomizeTeams!==false}saveLocal();syncSettingsForm();postParent(COMMUNITY.loaded,{game:'hoop-it-up'});showScreen('cover')}catch(err){postParent(COMMUNITY.error,{message:err.message})}});
-if(communityHost)postParent(COMMUNITY.ready,{game:'hoop-it-up',version:1});
+window.addEventListener('message',event=>{if(!communityHost||event.source!==communityHost||!(/(^|\.)teacherkhen\.com$/i).test(new URL(event.origin).hostname))return;const d=event.data;if(!d||d.type!==COMMUNITY.load)return;try{const lesson=d.lesson;if(!lesson||lesson.game!=='hoop-it-up'||!Array.isArray(lesson.questions)||!lesson.questions.length)throw new Error('Invalid Hoop It Up lesson JSON.');config.questions=lesson.questions; if(lesson.settings){config.gameMode=lesson.settings.gameMode==='two'?'two':'one';config.durationMode=lesson.settings.durationMode==='timed'?'timed':'complete';config.timeLimit=[5,10,15,20].includes(Number(lesson.settings.timeLimit))?Number(lesson.settings.timeLimit):5;config.randomizeTeams=lesson.settings.randomizeTeams!==false}syncSettingsForm();postParent(COMMUNITY.loaded,{game:'hoop-it-up'});showScreen('cover')}catch(err){postParent(COMMUNITY.error,{message:err.message})}});
+// Restore the standalone game data completely BEFORE telling Community that this page is ready.
+// This prevents a late IndexedDB read from replacing the lesson selected in Community.
+// Community lessons are intentionally not written into the standalone editor's saved config.
 // Avoid leaving audio running after closing the page.
 window.addEventListener('pagehide',()=>{$('bgMusic').pause();stopGames()});
-loadLocal();
+loadLocal().then(()=>{if(communityHost)postParent(COMMUNITY.ready,{game:'hoop-it-up',version:2})});
 
 })();
 
