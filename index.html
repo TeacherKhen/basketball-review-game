@@ -619,6 +619,37 @@ body:has(.game-screen.active){overflow:hidden}
 }
 </style>
 
+<style id="hoop-it-up-rare-team-label-and-stable-question-clock">
+/* Identify which team earned the rare-card challenge in either mode. */
+.rare-team-label{
+  flex:0 0 auto!important;
+  width:min(100%,900px)!important;
+  text-align:center!important;
+  color:#fff!important;
+  font:900 clamp(15px,2vw,25px) Fredoka,sans-serif!important;
+  letter-spacing:.04em!important;
+  padding:8px 16px!important;
+  border:2px solid #ffe477!important;
+  border-radius:14px!important;
+  background:linear-gradient(135deg,#174c85dd,#601b39dd)!important;
+  box-shadow:0 4px 14px #0006!important;
+}
+.team-panel .rare-team-label{font-size:clamp(11px,1.3vw,17px)!important;padding:5px 8px!important}
+/* Keep the question clock in its own non-shrinking top row when an
+   identification answer and judging controls are revealed below it. */
+.question-stage{justify-content:flex-start!important;align-items:stretch!important}
+.question-stage .question-topline{
+  flex:0 0 auto!important;
+  position:relative!important;
+  z-index:4!important;
+  min-height:0!important;
+  width:100%!important;
+}
+.question-stage .question-clock{flex:0 0 auto!important;position:relative!important;z-index:5!important}
+.question-stage .question-image{flex:0 1 auto!important;min-height:0!important}
+.team-panel .team-question-stage .question-topline{flex:0 0 auto!important;z-index:4!important}
+.team-panel .team-question-stage .question-clock{flex:0 0 auto!important;z-index:5!important}
+</style>
 
 <style id="hoop-two-team-answer-size-balance">
 /* Two-team answers: keep short choices large, and reduce only long choices. */
@@ -753,7 +784,7 @@ const ASSETS={background:'background.gif',gameBackground:'backgroundgame.png',ba
 const CARD_DECK=[{name:'BONUS',points:10,color:'blue',label:'+10'},{name:'BONUS',points:5,color:'green',label:'+5'},{name:'JACKPOT',points:20,color:'purple',label:'+20'},{name:'PENALTY',points:-10,color:'yellow',label:'−10'},{name:'PENALTY',points:-15,color:'red',label:'−15'},{name:'DOUBLE SCORE',points:'x2',color:'blue',label:'×2'}];
 let previousRareCardOrder='';
 const DEFAULTS={gameMode:'one',durationMode:'complete',timeLimit:5,randomizeTeams:true,questions:[]};
-let config=structuredClone(DEFAULTS),editingId=null,qImageData='',optionImages=['','','',''];let communityLessonActive=false;let tutorialIndex=0,musicOn=true,gameRunning=false,oneState=null,twoStates=[null,null],oneInterval=null,twoInterval=null,activeScreen='cover',settingsReturnScreen=null;
+let config=structuredClone(DEFAULTS),editingId=null,qImageData='',optionImages=['','','',''];let tutorialIndex=0,musicOn=true,gameRunning=false,oneState=null,twoStates=[null,null],oneInterval=null,twoInterval=null,activeScreen='cover',settingsReturnScreen=null;
 setInterval(()=>{document.querySelectorAll('.question-stage').forEach(stage=>{const el=stage.querySelector('.elapsed-value');if(!el)return;const name=stage.closest('#teamPanelA')?'A':stage.closest('#teamPanelB')?'B':null;const team=name?(twoStates[name==='A'?0:1]):(oneState?.teams?.[oneState.index]||oneState);if(team?.current&&team.startedAt)el.textContent=((performance.now()-team.startedAt)/1000).toFixed(1)+'s'})},100);
 const uid=()=>Math.random().toString(36).slice(2)+Date.now().toString(36);
 function showScreen(id){screens.forEach(s=>$(s).classList.toggle('active',s===id));activeScreen=id;syncMusic();}
@@ -801,11 +832,11 @@ $('durationMode').onchange=()=>{$('minutesWrap').classList.toggle('hidden',$('du
 function saveSettings(){config.gameMode=$('gameMode').value;config.durationMode=$('durationMode').value;config.timeLimit=Number($('timeLimit').value);config.randomizeTeams=$('randomizeTeams').checked;saveLocal();}
 const DB_NAME='tk-hoop-it-up-db',DB_STORE='gameData';
 function openGameDB(){return new Promise((resolve,reject)=>{if(!('indexedDB'in window)){reject(new Error('IndexedDB unavailable'));return}const req=indexedDB.open(DB_NAME,1);req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains(DB_STORE))req.result.createObjectStore(DB_STORE)};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)})}
-async function saveLocal(){if(communityLessonActive)return;try{const db=await openGameDB();await new Promise((resolve,reject)=>{const tx=db.transaction(DB_STORE,'readwrite');tx.objectStore(DB_STORE).put(config,'config');tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error)});db.close();try{localStorage.setItem('tk-hoop-it-up-config-meta',JSON.stringify({count:config.questions.length,savedAt:Date.now()}))}catch(e){}}catch(e){console.warn('IndexedDB save failed',e);try{localStorage.setItem('tk-hoop-it-up-config',JSON.stringify({...config,questions:config.questions.map(q=>({...q,image:'',options:(q.options||[]).map(o=>({...o,image:''}))}))}))}catch(err){console.warn('Fallback save unavailable',err)}}}
+async function saveLocal(){try{const db=await openGameDB();await new Promise((resolve,reject)=>{const tx=db.transaction(DB_STORE,'readwrite');tx.objectStore(DB_STORE).put(config,'config');tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error)});db.close();try{localStorage.setItem('tk-hoop-it-up-config-meta',JSON.stringify({count:config.questions.length,savedAt:Date.now()}))}catch(e){}}catch(e){console.warn('IndexedDB save failed',e);try{localStorage.setItem('tk-hoop-it-up-config',JSON.stringify({...config,questions:config.questions.map(q=>({...q,image:'',options:(q.options||[]).map(o=>({...o,image:''}))}))}))}catch(err){console.warn('Fallback save unavailable',err)}}}
 async function loadLocal(){try{const db=await openGameDB();const saved=await new Promise((resolve,reject)=>{const tx=db.transaction(DB_STORE,'readonly');const req=tx.objectStore(DB_STORE).get('config');req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)});db.close();if(saved&&Array.isArray(saved.questions))config={...structuredClone(DEFAULTS),...saved};else{const raw=localStorage.getItem('tk-hoop-it-up-config');if(raw){const savedLocal=JSON.parse(raw);config={...structuredClone(DEFAULTS),...savedLocal,questions:Array.isArray(savedLocal.questions)?savedLocal.questions:[]}}}}catch(e){console.warn('Could not restore saved game',e)}try{syncSettingsForm()}catch(e){}}
 
 function exportJSON(){saveSettings();const payload={game:'hoop-it-up',version:1,exportedAt:new Date().toISOString(),settings:{gameMode:config.gameMode,durationMode:config.durationMode,timeLimit:config.timeLimit,randomizeTeams:config.randomizeTeams},questions:config.questions};const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='hoop-it-up-questions.json';a.click();URL.revokeObjectURL(a.href)}
-async function importJSON(file){if(!file)return;try{const raw=await file.text();const d=JSON.parse(raw);const source=Array.isArray(d)?d:d.questions;if(!Array.isArray(source)||!source.length)throw Error('The question file must contain a non-empty questions array.');if(d.game&&d.game!=='hoop-it-up')throw Error('This JSON file belongs to a different game.');const questions=[];for(let i=0;i<source.length;i++){const q=source[i];if(!q||typeof q.text!=='string'||!q.text.trim()||!['mc','id'].includes(q.type))throw Error('Question '+(i+1)+' is invalid.');let options=Array.isArray(q.options)?q.options.map(o=>typeof o==='string'?{text:o,image:''}:{text:String(o?.text||''),image:String(o?.image||'')}):[];if(q.type==='mc'&&(options.length!==4||options.some(o=>!o.text.trim()&&!o.image)))throw Error('Question '+(i+1)+' must have four answer choices.');let image=String(q.image||'');if(image.startsWith('data:image/')){try{image=await compressImageDataURL(image,1200,.72)}catch(e){image=''}}for(let j=0;j<options.length;j++){if(options[j].image?.startsWith('data:image/')){try{options[j].image=await compressImageDataURL(options[j].image,1000,.70)}catch(e){options[j].image=''}}}questions.push({id:q.id||uid(),type:q.type,text:q.text.trim(),answer:String(q.answer||''),image,points:[3,5,10].includes(Number(q.points))?Number(q.points):5,options,correctIndex:Number.isInteger(q.correctIndex)&&q.correctIndex>=0&&q.correctIndex<4?q.correctIndex:0})}communityLessonActive=false;config.questions=questions;if(!Array.isArray(d)&&d.settings){config.gameMode=d.settings.gameMode==='two'?'two':'one';config.durationMode=d.settings.durationMode==='timed'?'timed':'complete';config.timeLimit=[5,10,15,20].includes(Number(d.settings.timeLimit))?Number(d.settings.timeLimit):5;config.randomizeTeams=d.settings.randomizeTeams!==false}syncSettingsForm();await saveLocal();alert('Questions imported successfully! '+questions.length+' questions are ready.')}catch(e){alert('Question import failed: '+e.message)}}
+async function importJSON(file){if(!file)return;try{const raw=await file.text();const d=JSON.parse(raw);const source=Array.isArray(d)?d:d.questions;if(!Array.isArray(source)||!source.length)throw Error('The question file must contain a non-empty questions array.');if(d.game&&d.game!=='hoop-it-up')throw Error('This JSON file belongs to a different game.');const questions=[];for(let i=0;i<source.length;i++){const q=source[i];if(!q||typeof q.text!=='string'||!q.text.trim()||!['mc','id'].includes(q.type))throw Error('Question '+(i+1)+' is invalid.');let options=Array.isArray(q.options)?q.options.map(o=>typeof o==='string'?{text:o,image:''}:{text:String(o?.text||''),image:String(o?.image||'')}):[];if(q.type==='mc'&&(options.length!==4||options.some(o=>!o.text.trim()&&!o.image)))throw Error('Question '+(i+1)+' must have four answer choices.');let image=String(q.image||'');if(image.startsWith('data:image/')){try{image=await compressImageDataURL(image,1200,.72)}catch(e){image=''}}for(let j=0;j<options.length;j++){if(options[j].image?.startsWith('data:image/')){try{options[j].image=await compressImageDataURL(options[j].image,1000,.70)}catch(e){options[j].image=''}}}questions.push({id:q.id||uid(),type:q.type,text:q.text.trim(),answer:String(q.answer||''),image,points:[3,5,10].includes(Number(q.points))?Number(q.points):5,options,correctIndex:Number.isInteger(q.correctIndex)&&q.correctIndex>=0&&q.correctIndex<4?q.correctIndex:0})}config.questions=questions;if(!Array.isArray(d)&&d.settings){config.gameMode=d.settings.gameMode==='two'?'two':'one';config.durationMode=d.settings.durationMode==='timed'?'timed':'complete';config.timeLimit=[5,10,15,20].includes(Number(d.settings.timeLimit))?Number(d.settings.timeLimit):5;config.randomizeTeams=d.settings.randomizeTeams!==false}syncSettingsForm();await saveLocal();alert('Questions imported successfully! '+questions.length+' questions are ready.')}catch(e){alert('Question import failed: '+e.message)}}
 $('exportBtn').onclick=exportJSON;$('importFile').onchange=e=>{importJSON(e.target.files?.[0]);e.target.value=''};
 // Gameplay state: each team owns its queue, score, timer, and rare-card counter.
 function makeTeam(index,questions){let order=questions.map(q=>q.id);return{index,name:index===0?'TEAM A':'TEAM B',score:0,order,used:[],current:null,startedAt:0,remaining:config.durationMode==='timed'?config.timeLimit*60:0,finished:false,fastCount:0,answerLocked:false,turnCount:0}}
@@ -858,6 +889,7 @@ function showWrong(team,done){
 }
 function showRareChoice(team){
  const overlay=document.createElement('div');overlay.className='rare-overlay rare-choice-overlay';
+ const teamLabel=document.createElement('div');teamLabel.className='rare-team-label';teamLabel.textContent=(team.index===0?'🔵 TEAM A':'🔴 TEAM B')+' · RARE CARDS CHALLENGE';
  const title=document.createElement('h2');title.textContent='RARE CARDS!';
  const prompt=document.createElement('p');prompt.textContent='Choose your reward!';
  const actions=document.createElement('div');actions.className='rare-choice-actions';
@@ -865,7 +897,7 @@ function showRareChoice(team){
  const reveal=document.createElement('button');reveal.className='btn blue rare-choice-btn';reveal.textContent='REVEAL A RARE CARD';
  bonus.onclick=()=>{overlay.remove();scoreAnimation(team,3,{x:innerWidth/2,y:innerHeight*.62});setTimeout(()=>advanceAfterAnswer(team),1100)};
  reveal.onclick=()=>{overlay.remove();showRareCards(team)};
- actions.append(bonus,reveal);overlay.append(title,prompt,actions);
+ actions.append(bonus,reveal);overlay.append(teamLabel,title,prompt,actions);
  if(config.gameMode==='two'){
   const host=team.index===0?$('teamPanelA'):$('teamPanelB');overlay.style.position='absolute';overlay.style.borderRadius='13px';host.append(overlay);
  }else document.body.append(overlay);
@@ -878,20 +910,21 @@ function showRareCards(team){
  const overlay=document.createElement('div');overlay.className='rare-overlay';let host=document.body;
  if(config.gameMode==='two'){host=team.index===0?$('teamPanelA'):$('teamPanelB');overlay.style.position='absolute';overlay.style.borderRadius='13px'}
  const aura=document.createElement('div');aura.className='rare-aura';aura.setAttribute('aria-hidden','true');
+ const teamLabel=document.createElement('div');teamLabel.className='rare-team-label';teamLabel.textContent=(team.index===0?'🔵 TEAM A':'🔴 TEAM B')+' · RARE CARDS CHALLENGE';
  const h=document.createElement('h2');h.textContent='RARE CARDS!';
  const grid=document.createElement('div');grid.className='rare-grid';let cards=shuffle(CARD_DECK);let orderKey=cards.map(c=>c.name+':'+c.points).join('|');if(orderKey===previousRareCardOrder){cards=[...cards.slice(1),cards[0]];orderKey=cards.map(c=>c.name+':'+c.points).join('|')}previousRareCardOrder=orderKey;let chosen=false;
  cards.forEach((card,i)=>{const b=document.createElement('button');b.className='rare-card';const palette={red:['#ffb6c0','#b91e3c','#ff263d'],yellow:['#fff4a8','#e8ae21','#ffd42c'],green:['#c1ffe0','#27b77d','#4be7a1'],blue:['#d2f7ff','#2b9fd5','#4ad7ff'],purple:['#f2d4ff','#9650c6','#d18aff']}[card.color];b.style.background=`linear-gradient(145deg,${palette[0]},${palette[1]})`;b.style.setProperty('--glow',palette[2]);b.innerHTML='<span class="rare-card-inner"><span class="rare-card-face rare-card-front">★<small>MYSTERY</small>?</span><span class="rare-card-face rare-card-back">REVEAL</span></span>';b.setAttribute('aria-label','Mystery card '+(i+1));
  b.onclick=()=>{if(chosen)return;chosen=true;playAudio('soundReveal');grid.querySelectorAll('button').forEach(x=>{if(x!==b)x.remove();else x.disabled=true});grid.classList.add('has-selection');b.dataset.chosen='1';const rect=b.getBoundingClientRect(),hr=overlay.getBoundingClientRect();b.style.setProperty('--fly-x',(hr.left+hr.width/2-(rect.left+rect.width/2))+'px');b.style.setProperty('--fly-y',(hr.top+hr.height/2-(rect.top+rect.height/2))+'px');b.classList.add('selected');
   const back=b.querySelector('.rare-card-back');const delta=card.points==='x2'?team.score:card.points;const label=card.points==='x2'?'×2':(card.points>0?'+':'')+card.points;back.innerHTML=`<strong class="${delta>=0?'positive':'negative'}">${label}</strong><small>${card.points==='x2'?'SCORE DOUBLED':'POINTS'}</small>`;
   b.classList.add('reveal-anim');
-  setTimeout(()=>{b.classList.add('flipped');playRareResultSfx(delta>=0);scoreAnimation(team,delta,{x:innerWidth/2,y:innerHeight*.68});const home=document.createElement('button');home.className='btn dark rare-home';home.textContent='⌂ Back to Questions';home.onclick=()=>{stopAllSfxAndResumeMusic();overlay.remove();restoreMusic();if(config.gameMode==='two')renderTeamPanel(team.index);else renderOnePool()};overlay.append(home);
+  setTimeout(()=>{b.classList.add('flipped');playRareResultSfx(delta>=0);scoreAnimation(team,delta,{x:innerWidth/2,y:innerHeight*.68});const home=document.createElement('button');home.className='btn dark rare-home';home.textContent='⌂ Back to Questions';home.onclick=()=>{stopAllSfxAndResumeMusic();overlay.remove();restoreMusic();if(config.gameMode==='two')renderTeamPanel(team.index);else advanceAfterAnswer(team)};overlay.append(home);
   },420);
  };grid.append(b)});
- overlay.append(aura,h,grid);host.append(overlay);
+ overlay.append(aura,teamLabel,h,grid);host.append(overlay);
 }
 
 function advanceAfterAnswer(team){if(config.gameMode==='one'){if(oneState?.teams){oneState.index=1-oneState.index;renderOnePool()}else renderOnePool()}else{renderTeamPanel(team.index)}}
-function teamAnswer(team,correct,question,answerButton){if(!team||team.finished||team.answerLocked)return;team.answerLocked=true;if(answerButton)answerButton.disabled=true;const seconds=(performance.now()-team.startedAt)/1000;const fastAttempt=seconds>=1&&seconds<=5;if(correct&&fastAttempt)team.fastCount++;const rareReady=team.fastCount>=3;if(rareReady)team.fastCount=0;if(correct){const bonus=seconds<=3?5:seconds>=6&&seconds<=8?3:seconds>=9?1:0;scoreFeedback(team,question.points,bonus,question,rareReady)}else{if(config.gameMode==='one'){if(!oneState.used.includes(question.id))oneState.used.push(question.id)}else{if(!team.used.includes(question.id))team.used.push(question.id)}team.current=null;showWrong(team,()=>{if(rareReady)showRareChoice(team);else advanceAfterAnswer(team)})}}
+function teamAnswer(team,correct,question,answerButton){if(!team||team.finished||team.answerLocked)return;team.answerLocked=true;if(answerButton)answerButton.disabled=true;const seconds=(performance.now()-team.startedAt)/1000;const fastAttempt=seconds>=1&&seconds<6;if(correct&&fastAttempt)team.fastCount++;const rareReady=team.fastCount>=3;if(rareReady)team.fastCount=0;if(correct){const bonus=seconds>=1&&seconds<6?5:seconds>=6&&seconds<9?3:seconds>=9?1:0;scoreFeedback(team,question.points,bonus,question,rareReady)}else{if(config.gameMode==='one'){if(!oneState.used.includes(question.id))oneState.used.push(question.id)}else{if(!team.used.includes(question.id))team.used.push(question.id)}team.current=null;showWrong(team,()=>{if(rareReady)showRareChoice(team);else advanceAfterAnswer(team)})}}
 function buildQuestionStage(team,question,compact=false){const stage=document.createElement('div');stage.className='question-stage'+(compact?' team-question-stage':'');if(compact&&question.type==='mc'&&(question.options||[]).some(o=>(o.text||'').trim().length>34||(o.text||'').trim().split(/\s+/).length>6))stage.classList.add('team-long-answers');const topline=document.createElement('div');topline.className='question-topline';const title=document.createElement('h2');title.textContent=question.text;const clock=document.createElement('div');clock.className='question-clock';clock.innerHTML='<small>TIME</small><span class="elapsed-value">0.0s</span>';topline.append(title,clock);stage.append(topline);if(question.image){const img=document.createElement('img');img.className='question-image';img.src=question.image;img.alt='Question image';stage.append(img)}if(question.type==='mc'){const answers=document.createElement('div');answers.className='answer-grid';question.options.forEach((o,i)=>{const b=document.createElement('button');b.className='answer-btn';const letter=document.createElement('strong');letter.textContent=String.fromCharCode(65+i)+'. ';b.append(letter);if(o.image){const img=document.createElement('img');img.src=o.image;img.alt='';b.append(img)}if(o.text){const span=document.createElement('span');span.textContent=o.text;b.append(span);if(compact&&((o.text||'').trim().length>32||(o.text||'').trim().split(/\s+/).length>5))b.classList.add('team-answer-long')}b.onclick=()=>teamAnswer(team,i===question.correctIndex,question,b);answers.append(b)});stage.append(answers)}else{const reveal=document.createElement('button');reveal.className='btn blue';reveal.textContent='👁 Reveal Answer';const result=document.createElement('div');result.className='ident-revealed hidden';result.setAttribute('aria-live','polite');result.textContent='Answer: '+question.answer;const judge=document.createElement('div');judge.className='ident-judge hidden';const correct=document.createElement('button');correct.className='btn green';correct.textContent='✓ Correct';const wrong=document.createElement('button');wrong.className='btn pink';wrong.textContent='✕ Wrong';correct.onclick=()=>teamAnswer(team,true,question,correct);wrong.onclick=()=>teamAnswer(team,false,question,wrong);reveal.onclick=()=>{result.classList.remove('hidden');judge.classList.remove('hidden');reveal.disabled=true};judge.append(correct,wrong);stage.append(reveal,result,judge)}return stage}
 
 function fitBallPool(pool,count){
@@ -959,10 +992,11 @@ syncSettingsForm();
 const COMMUNITY={ready:'TK_HOOPITUP_READY',load:'TK_HOOPITUP_LESSON',loaded:'TK_HOOPITUP_LOADED',error:'TK_HOOPITUP_ERROR'};
 const communityHost=window.opener||(window.parent!==window?window.parent:null);
 function postParent(type,extra={}){if(communityHost){let target='*';try{target=communityHost.location.origin}catch(e){}communityHost.postMessage({type,...extra},target)}}
-window.addEventListener('message',event=>{if(!communityHost||event.source!==communityHost||!(/(^|\.)teacherkhen\.com$/i).test(new URL(event.origin).hostname))return;const d=event.data;if(!d||d.type!==COMMUNITY.load)return;try{const lesson=d.lesson;if(!lesson||lesson.game!=='hoop-it-up'||!Array.isArray(lesson.questions)||!lesson.questions.length)throw new Error('Invalid Hoop It Up lesson JSON.');communityLessonActive=true;config.questions=lesson.questions; if(lesson.settings){config.gameMode=lesson.settings.gameMode==='two'?'two':'one';config.durationMode=lesson.settings.durationMode==='timed'?'timed':'complete';config.timeLimit=[5,10,15,20].includes(Number(lesson.settings.timeLimit))?Number(lesson.settings.timeLimit):5;config.randomizeTeams=lesson.settings.randomizeTeams!==false}syncSettingsForm();postParent(COMMUNITY.loaded,{game:'hoop-it-up'});showScreen('cover')}catch(err){postParent(COMMUNITY.error,{message:err.message})}});
+window.addEventListener('message',event=>{if(!communityHost||event.source!==communityHost||!(/(^|\.)teacherkhen\.com$/i).test(new URL(event.origin).hostname))return;const d=event.data;if(!d||d.type!==COMMUNITY.load)return;try{const lesson=d.lesson;if(!lesson||lesson.game!=='hoop-it-up'||!Array.isArray(lesson.questions)||!lesson.questions.length)throw new Error('Invalid Hoop It Up lesson JSON.');config.questions=lesson.questions; if(lesson.settings){config.gameMode=lesson.settings.gameMode==='two'?'two':'one';config.durationMode=lesson.settings.durationMode==='timed'?'timed':'complete';config.timeLimit=[5,10,15,20].includes(Number(lesson.settings.timeLimit))?Number(lesson.settings.timeLimit):5;config.randomizeTeams=lesson.settings.randomizeTeams!==false}saveLocal();syncSettingsForm();postParent(COMMUNITY.loaded,{game:'hoop-it-up'});showScreen('cover')}catch(err){postParent(COMMUNITY.error,{message:err.message})}});
+if(communityHost)postParent(COMMUNITY.ready,{game:'hoop-it-up',version:1});
 // Avoid leaving audio running after closing the page.
 window.addEventListener('pagehide',()=>{$('bgMusic').pause();stopGames()});
-loadLocal().then(()=>{if(communityHost)postParent(COMMUNITY.ready,{game:'hoop-it-up',version:1})});
+loadLocal();
 
 })();
 
